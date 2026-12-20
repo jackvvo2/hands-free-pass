@@ -1,0 +1,27 @@
+{
+  "name": "hands-free-pass",
+  "version": "1.0.0",
+  "description": "Hands-Free Pass: a kitchen ticket screen driven by deliberate slow breaths and smiles via the Presage SmartSpectra SDK, with consent gate and keyboard fallback.",
+  "main": "src/main/electron-main.js",
+  "scripts": {
+    "build": "esbuild src/renderer/app.js --bundle --platform=browser --format=iife --outfile=src/renderer/app.bundle.js",
+    "start": "npm run build && electron .",
+    "replay": "npm run build && electron . --replay",
+    "test": "node --test test/core.test.js test/invariants.test.js",
+    "test:ui": "npm run build && xvfb-run -a electron test/ui.electron.js qa-screens",
+    "replay:trace": "node tools/replay.js",
+    "fixtures": "node tools/make-fixtures.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "Apache-2.0",
+  "type": "commonjs",
+  "dependencies": {
+    "@smartspectra/node-sdk": "^3.5.0"
+  },
+  "devDependencies": {
+    "electron": "^38.8.6",
+    "esbuild": "^0.28.2"
+  },
+  "private": true
+}

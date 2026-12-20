@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; worker-src 'self' blob:; connect-src 'self';">
+  <title>Harbor &amp; Grain Kitchen Pass</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Persistent camera indicator: visible on every screen, including the consent gate -->
+  <div id="camera-indicator" class="cam-indicator off" role="status" aria-live="polite" data-state="off">
+    <span class="cam-dot" aria-hidden="true"></span><span id="camera-indicator-label">CAMERA OFF</span>
+  </div>
+
+  <!-- Consent gate: shown before anything can touch the camera -->
+  <section id="consent-gate" class="gate" aria-labelledby="consent-title" role="dialog" aria-modal="true">
+    <div class="gate-card">
+      <p class="eyebrow">Harbor &amp; Grain · Kitchen Pass</p>
+      <h1 id="consent-title">Use the camera for hands-free ticket control?</h1>
+      <p>With your permission, this screen uses the camera and the Presage SmartSpectra SDK to spot two deliberate gestures:</p>
+      <ul class="gesture-list">
+        <li><strong>One slow, deliberate breath</strong> → show the next ticket</li>
+        <li><strong>A smile held for about 1 second</strong> → confirm / bump the selected ticket</li>
+      </ul>
+      <ul class="privacy-list">
+        <li>Camera frames are processed on this device and <strong>never recorded, saved, or uploaded by this app</strong>.</li>
+        <li>A <strong>CAMERA ON</strong> badge stays visible the whole time the camera is active.</li>
+        <li>Stop the camera anytime with <kbd>Esc</kbd> or the <strong>Stop camera</strong> button.</li>
+        <li>No camera? Everything works from the keyboard: <kbd>Space</kbd>&nbsp;next, <kbd>Enter</kbd>&nbsp;confirm, <kbd>R</kbd>&nbsp;recall.</li>
+      </ul>
+      <p class="fineprint">SmartSpectra needs an internet connection to validate its license. Its optional aggregate usage telemetry is turned off in this app. This is a workflow tool for a fictional demo kitchen, not a health product.</p>
+      <div class="gate-actions">
+        <button id="consent-allow" class="btn primary" type="button">Allow camera</button>
+        <button id="consent-decline" class="btn" type="button">Continue without camera</button>
+      </div>
+      <p id="consent-status" class="fineprint" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <div id="app" class="app" hidden>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">H&amp;G</span>
+        <div>
+          <h1>Harbor &amp; Grain Kitchen Pass</h1>
+          <p id="mode-label" class="mode-label">Keyboard mode</p>
+        </div>
+      </div>
+      <div class="topbar-stats" aria-live="polite">
+        <div class="stat"><span class="stat-num" id="stat-open">0</span><span class="stat-label">Open</span></div>
+        <div class="stat"><span class="stat-num" id="stat-bumped">0</span><span class="stat-label">Bumped</span></div>
+        <div class="stat clock"><span class="stat-num" id="clock">--:--</span><span class="stat-label">Now</span></div>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="tickets" aria-label="Open tickets">
+        <div id="ticket-grid" class="ticket-grid"></div>
+        <p id="all-done" class="all-done" hidden>All tickets bumped. Press <kbd>R</kbd> to recall the last one.</p>
+      </section>
+
+      <aside class="side" aria-label="Hands-free controls">
+        <div id="action-banner" class="action-banner" aria-live="assertive">Ready</div>
+
+        <section class="panel preview-panel">
+          <h2>Camera</h2>
+          <div class="preview-wrap">
+            <video id="preview" autoplay muted playsinline aria-label="Live camera preview (not recorded)"></video>
+            <div id="preview-off" class="preview-off">Camera off</div>
+            <span id="preview-badge" class="preview-badge">REPLAY</span>
+          </div>
+          <p id="signal-status" class="signal-status">Camera is off.</p>
+          <div class="row">
+            <button id="btn-camera" class="btn small" type="button">Start camera</button>
+            <button id="btn-stop" class="btn small danger" type="button" disabled>Stop camera</button>
+          </div>
+        </section>
+
+        <section class="panel meters">
+          <h2>Gesture meters</h2>
+          <div class="meter">
+            <div class="meter-head"><span>Slow breath → next ticket</span><span id="breath-pct">0%</span></div>
+            <canvas id="breath-canvas" width="420" height="90" aria-label="Breathing waveform"></canvas>
+            <div class="bar"><div id="breath-bar" class="bar-fill breath"></div></div>
+          </div>
+          <div class="meter">
+            <div class="meter-head"><span>Held smile → confirm / bump</span><span id="smile-pct">0%</span></div>
+            <div class="bar"><div id="smile-bar" class="bar-fill smile"></div></div>
+            <div class="bar thin"><div id="smile-hold" class="bar-fill hold"></div></div>
+          </div>
+        </section>
+
+        <section class="panel keys">
+          <h2>Keyboard fallback</h2>
+          <div class="key-row"><kbd>Space</kbd><span>Next ticket</span><button class="btn small" data-action="next" type="button">Next</button></div>
+          <div class="key-row"><kbd>Enter</kbd><span>Confirm / bump</span><button class="btn small" data-action="bump" type="button">Bump</button></div>
+          <div class="key-row"><kbd>R</kbd><span>Recall last bump</span><button class="btn small" data-action="recall" type="button">Recall</button></div>
+          <div class="key-row"><kbd>Esc</kbd><span>Stop camera</span><button class="btn small" id="btn-reset" type="button">Reset demo</button></div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script src="../core/tickets.js"></script>
+  <script src="../core/consent.js"></script>
+  <script src="../core/keyboard.js"></script>
+  <script src="../core/breath.js"></script>
+  <script src="../core/expression.js"></script>
+  <script src="../core/machine.js"></script>
+  <script src="../smartspectra/normalize.js"></script>
+  <script src="app.bundle.js"></script>
+</body>
+</html>

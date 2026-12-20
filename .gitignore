@@ -1,0 +1,16 @@
+node_modules/
+.env
+.env.*
+*api_key*
+*.key
+secrets/
+qa-screens/
+dist/
+out/
+*.log
+# Recorded clips of people stay out of git by default (privacy)
+*.mp4
+*.webm
+*.mov
+traces/real-*
+.DS_Store
