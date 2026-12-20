@@ -7,7 +7,7 @@
     "build": "esbuild src/renderer/app.js --bundle --platform=browser --format=iife --outfile=src/renderer/app.bundle.js",
     "start": "npm run build && electron .",
     "replay": "npm run build && electron . --replay",
-    "test": "node --test test/core.test.js test/invariants.test.js",
+    "test": "node --test test/core.test.js test/invariants.test.js test/worker.test.js",
     "test:ui": "npm run build && xvfb-run -a electron test/ui.electron.js qa-screens",
     "replay:trace": "node tools/replay.js",
     "fixtures": "node tools/make-fixtures.js"

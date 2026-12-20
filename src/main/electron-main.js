@@ -14,7 +14,10 @@ const path = require('path');
 const fs = require('fs');
 const { app, BrowserWindow, session, ipcMain } = require('electron');
 const { bindSmartSpectraIpc } = require('@smartspectra/node-sdk/main');
-const { SmartSpectraSession, readApiKey, sdkStatus } = require('../smartspectra/adapter');
+const { readApiKey, sdkStatus } = require('../smartspectra/adapter');
+// Recorded-video replay runs in a SYSTEM node child process (useFile() cannot open
+// video files inside the Electron binary). See src/sdk-file-worker.js.
+const { FileWorkerBridge } = require('../smartspectra/file-worker-bridge');
 
 let consentGranted = false;
 let win = null;
@@ -72,20 +75,24 @@ app.whenReady().then(() => {
     if (!file || !fs.existsSync(file)) return { ok: false, error: 'Replay file not found' };
     if (!consentGranted) return { ok: false, error: 'Consent required' };
     if (replay) await replay.stop();
-    replay = new SmartSpectraSession();
+    replay = new FileWorkerBridge();
     const send = (channel, payload) => { if (!e.sender.isDestroyed()) e.sender.send(channel, payload); };
     replay.on('samples', (p) => send('hfp:replay-samples', p));
     replay.on('validation', (p) => send('hfp:replay-validation', p));
     replay.on('error', (p) => send('hfp:replay-error', p));
     replay.on('ended', () => send('hfp:replay-ended', {}));
     try {
-      await replay.start({ kind: 'file', path: file, realtime: true });
+      if (!readApiKey()) return { ok: false, error: 'PRESAGE_API_KEY is not set', code: 'NO_API_KEY' };
+      replay.start(file, { pace: process.env.HFP_REPLAY_PACE === 'fast' ? 'fast' : 'realtime' });
       return { ok: true, file: path.basename(file) };
     } catch (err) {
       return { ok: false, error: err.message, code: err.code };
     }
   });
   ipcMain.handle('hfp:replay-stop', async () => { if (replay) await replay.stop(); replay = null; return true; });
+
+  // Never leave an orphan worker behind.
+  app.on('before-quit', () => { if (replay) replay.stop(); });
 
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });

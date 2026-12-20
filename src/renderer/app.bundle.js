@@ -7417,7 +7417,9 @@
         // off | live | replay
         breathTrace: [],
         validation: "",
-        sessionStart: null
+        sessionStart: null,
+        counts: { breath: 0, expression: 0, talking: 0 },
+        sdkErrors: []
       };
       function renderIndicator() {
         const el = $("camera-indicator");
@@ -7484,8 +7486,16 @@
       machine.onEvent((e) => {
         if (e.type === "action") {
           const cur = queue.current();
-          const verb = e.action === "next" ? "Next ticket" : e.action === "bump" ? "Bumped" : "Recalled";
-          banner(verb + (cur ? " \xB7 " + cur.id : "") + " (" + (SOURCE_LABEL[e.source] || e.source) + ")", "flash-" + e.action);
+          const src = " (" + (SOURCE_LABEL[e.source] || e.source) + ")";
+          let text;
+          if (e.action === "bump") {
+            const b = queue.tickets.find((t) => t.state === "bumped" && queue.lastAction && t.id === queue.tickets[queue.lastAction.index].id);
+            text = "Bumped " + (b ? b.id : "") + src + (cur && (!b || cur.id !== b.id) ? " \xB7 now on " + cur.id : "");
+          } else {
+            const verb = e.action === "next" ? "Next ticket" : "Recalled";
+            text = verb + (cur ? " \xB7 " + cur.id : "") + src;
+          }
+          banner(text, "flash-" + e.action);
         } else if (e.type === "ignored") {
           banner("Gesture ignored (" + e.reason + ")");
         }
@@ -7529,6 +7539,11 @@
         drawBreath();
       }
       function feedSamples(kind, samples) {
+        if (kind in state.counts) {
+          state.counts[kind] += samples.length;
+          const el = $("cnt-" + kind);
+          if (el) el.textContent = String(state.counts[kind]);
+        }
         for (const s of samples) {
           if (kind === "breath") {
             state.breathTrace.push(s);
@@ -7608,6 +7623,7 @@
             setSignalStatus(code === 0 ? "Signal OK" : hint || name.replace(/^k/, ""));
           });
           sdk.on("error", (code, msg) => {
+            state.sdkErrors.push({ code, message: msg });
             setSignalStatus("SmartSpectra error: " + msg);
           });
           setSignalStatus("Starting SmartSpectra\u2026");
@@ -7716,7 +7732,10 @@
           state.config = await bridge.getConfig();
           bridge.onReplaySamples((p) => feedSamples(p.kind, p.samples));
           bridge.onReplayValidation((p) => setSignalStatus(p.code === 0 ? "Signal OK (replay)" : p.hint || p.name));
-          bridge.onReplayError((p) => setSignalStatus("SmartSpectra error: " + p.message));
+          bridge.onReplayError((p) => {
+            state.sdkErrors.push(p);
+            setSignalStatus("SmartSpectra error: " + p.message);
+          });
           bridge.onReplayEnded(() => setSignalStatus("Replay finished."));
         }
         renderIndicator();

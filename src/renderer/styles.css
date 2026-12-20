@@ -181,3 +181,6 @@ kbd {
   .brand h1 { font-size: 1.3rem; }
   .topbar-stats { margin-left: auto; }
 }
+
+.sample-counts { color: var(--muted); font-size: 0.8rem; margin: 4px 0 8px; }
+.sample-counts b { color: var(--text); font-variant-numeric: tabular-nums; }

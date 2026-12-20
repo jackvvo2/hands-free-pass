@@ -31,9 +31,9 @@
       this.cameraOn = !!on;
       if (!on) { this.breath.reset(); this.expression.reset(); }
     }
-    _blocked(t) {
+    _blocked(t, opts) {
       if (!this.cameraOn) return 'camera-off';
-      if (t < this.talkingUntil) return 'talking';
+      if (!(opts && opts.ignoreTalking) && t < this.talkingUntil) return 'talking';
       if (t - this.lastGestureT < this.opts.lockoutMs) return 'lockout';
       return null;
     }
@@ -60,7 +60,9 @@
     pushExpression(t, scores) {
       const ev = this.expression.push(t, scores);
       if (!ev) return null;
-      const why = this._blocked(t);
+      // Talking only gates the breathing gesture (speech moves the chest); a held
+      // smile is a face gesture and stays available while the cook talks.
+      const why = this._blocked(t, { ignoreTalking: true });
       if (why) return this._emit({ type: 'ignored', gesture: 'expression-confirm', reason: why, at: t });
       const bumped = this.queue.bump('expression');
       this.lastGestureT = t;

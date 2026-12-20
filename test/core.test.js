@@ -162,7 +162,7 @@ test('global lockout: a smile right after a slow-breath advance does not also bu
   assert.ok(q);
 });
 
-test('talking suppresses hands-free gestures', () => {
+test('talking suppresses slow-breath advances but not smile confirms', () => {
   const { m } = mk();
   m.setCameraOn(true);
   const log = [];
@@ -170,7 +170,7 @@ test('talking suppresses hands-free gestures', () => {
   for (let t = 0; t <= 800; t += 100) m.pushExpression(t, HAPPY(5));
   m.pushTalking(1000, true);
   for (let t = 900; t <= 2000; t += 100) m.pushExpression(t, HAPPY(90));
-  assert.equal(log.filter((e) => e.type === 'action').length, 0);
+  assert.deepEqual(log.filter((e) => e.type === 'action').map((e) => e.action + ':' + e.source), ['bump:expression']);
 });
 
 test('normalize: decodes real SDK protobuf Metrics buffers (camelCase, Long timestamps, enum names)', () => {
@@ -201,4 +201,16 @@ test('adapter reads PRESAGE_API_KEY (SMARTSPECTRA_API_KEY alias) without exposin
   const s = sdkStatus();
   assert.equal(s.installed, true);
   assert.match(String(s.version), /^3\./);
+});
+
+test('talking still suppresses a slow-breath advance', () => {
+  const { replay } = require('../tools/replay');
+  const f = fixture('replay-two-slow-breaths.json');
+  const { traceToSamples } = require('../tools/replay');
+  const samples = traceToSamples(f).concat([]);
+  // mark talking across the whole clip
+  for (let t = 0; t <= 45000; t += 250) samples.push({ kind: 'talking', t, detected: true });
+  const r = replay({ samples });
+  assert.equal(r.actions.length, 0);
+  assert.ok(r.log.some((e) => e.type === 'ignored' && e.reason === 'talking'));
 });

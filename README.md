@@ -60,6 +60,14 @@ npm run replay -- /path/to/clip.mp4
 ~~~
 Replay mode shows a **REPLAY** badge and keeps the indicator at **CAMERA OFF**, because no live camera is used.
 
+How replay works: `useFile()` cannot open video files inside the Electron binary on our Linux box, but it works in plain Node. So Electron starts `src/sdk-file-worker.js` in a separate **system `node`** process (`child_process.spawn('node', ...)`, never `process.execPath`). The worker runs the real SmartSpectra SDK on the file and streams JSON-lines events (`processingStatus`, `validationStatus`, `metrics`, `error`, `ended`) to the main process, which forwards normalized samples to the UI. Sending `stop` on the worker's stdin, or quitting the app, shuts the SDK down cleanly. Set `HFP_NODE_BIN` to choose a specific node binary, and `HFP_REPLAY_PACE=fast` to process faster than real time. The live webcam path is unchanged.
+
+End-to-end replay check inside Electron:
+```bash
+npm run build
+PRESAGE_API_KEY=... xvfb-run -a npx electron test/replay.electron.js /path/to/clip.mp4 /path/to/screenshot.png
+```
+
 ## Tests
 ~~~bash
 npm test             # unit tests: consent, indicator, keyboard, slow breath, smile confirm, debounce, lockout, protobuf decoding, invariants
@@ -78,7 +86,9 @@ node tools/replay.js trace.json
 ~~~
 src/core/            tickets, consent gate + camera indicator, keyboard map, slow-breath detector,
                      smile-confirm detector, signal -> action state machine (browser + Node)
-src/smartspectra/    normalize.js (SDK protobuf -> plain samples), adapter.js (real SDK, main process / headless)
+src/smartspectra/    normalize.js (SDK protobuf -> plain samples), adapter.js (real SDK, headless),
+                     file-worker-bridge.js (Electron -> system-node worker bridge)
+src/sdk-file-worker.js  system-node worker: real SDK useFile() -> JSON-lines events
 src/main/            Electron main: SDK IPC host, consent-gated camera permission, replay mode
 src/preload/         SmartSpectra preload bridge + minimal app bridge
 src/renderer/        kitchen display UI (index.html, styles.css, app.js)
